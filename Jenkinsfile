@@ -2,43 +2,40 @@ pipeline {
     agent any
 
     environment {
-        TARGET_ORG_ALIAS = 'sf-target-org'
-        AUTH_URL_FILE    = 'auth_url.txt'
-        DELTA_FILE       = 'delta-files.txt'
+        SF_TARGET_ORG = 'sf-target-org'
+        SF_AUTH_URL   = credentials('SF_AUTH_URL')
     }
 
     stages {
         stage('Lint and Unit Tests') {
-    steps {
-        bat 'npm ci'
-        bat 'npm run lint'
-        bat 'npm run test:unit'
-    }
-}
+            steps {
+                bat 'npm ci'
+                bat 'npm run lint'
+                bat 'npm run test:unit'
+            }
+        }
 
         stage('Calculate Delta Changes') {
             steps {
                 bat '''
-                    if exist "%DELTA_FILE%" del /f /q "%DELTA_FILE%"
+                    if exist "delta-files.txt" del /f /q "delta-files.txt"
                     git rev-parse --verify HEAD~1 >nul 2>&1
-                    if %errorlevel%==0 (
-                        git diff --name-only --diff-filter=ACMR HEAD~1 HEAD -- force-app > "%DELTA_FILE%"
+                    if %ERRORLEVEL% == 0 (
+                        git diff --name-only --diff-filter=ACMR HEAD~1 HEAD -- force-app > "delta-files.txt"
                     ) else (
-                        git ls-files -- force-app > "%DELTA_FILE%"
+                        git ls-files -- force-app > "delta-files.txt"
                     )
-                    type "%DELTA_FILE%"
+                    type "delta-files.txt"
                 '''
             }
         }
 
         stage('Authenticate Org') {
             steps {
-                withCredentials([string(credentialsId: 'sf-auth-url', variable: 'SF_AUTH_URL')]) {
-                    bat '''
-                        > "%AUTH_URL_FILE%" echo %SF_AUTH_URL%
-                        sf org login sfdx-url --sfdx-url-file "%AUTH_URL_FILE%" --alias %TARGET_ORG_ALIAS% --set-default
-                    '''
-                }
+                bat '''
+                    echo %SF_AUTH_URL% > "auth_url.txt"
+                    sf org login sfdx-url --sfdx-url-file "auth_url.txt" --alias %SF_TARGET_ORG% --set-default
+                '''
             }
         }
 
@@ -48,34 +45,30 @@ pipeline {
             }
             steps {
                 bat '''
-                    for /f "usebackq delims=" %%f in ("%DELTA_FILE%") do (
-                        if exist "%%f" (
-                            sf project deploy start --source-dir "%%f" --target-org %TARGET_ORG_ALIAS% --dry-run
-                        )
-                    )
+                    powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; if (-not (Test-Path 'delta-files.txt') -or (Get-Item 'delta-files.txt').Length -eq 0) { Write-Host 'No force-app changes in delta-files.txt. Skipping validation.'; exit 0 }; Get-Content 'delta-files.txt' | Where-Object { $_ -and ($_ -notmatch '__tests__') } | ForEach-Object { if (Test-Path $_) { Write-Host \"Validating $_\"; sf project deploy start --source-dir \"$_\" --target-org %SF_TARGET_ORG% --dry-run; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } } }"
                 '''
             }
         }
 
-       stage('Deploy Delta to Main') {stage('Deploy Delta to Main') {
-    when {
-        branch 'main'
-    }
-    steps {
-        bat '''
-            powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; if (-not (Test-Path 'delta-files.txt') -or (Get-Item 'delta-files.txt').Length -eq 0) { Write-Host 'No force-app changes in delta-files.txt. Skipping deploy.'; exit 0 }; $targets = Get-Content 'delta-files.txt' | Where-Object { $_ -and ($_ -notmatch '__tests__') } | ForEach-Object { if ($_ -match '^(force-app/main/default/lwc/[^/]+)/') { $matches[1] } else { $_ } } | Sort-Object -Unique; foreach ($t in $targets) { if (Test-Path $t) { Write-Host \"Deploying $t\"; sf project deploy start --source-dir \"$t\" --target-org sf-target-org; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } } }"
-        '''
-    }
-}
+        stage('Deploy Delta to Main') {
+            when {
+                branch 'main'
+            }
+            steps {
+                bat '''
+                    powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; if (-not (Test-Path 'delta-files.txt') -or (Get-Item 'delta-files.txt').Length -eq 0) { Write-Host 'No force-app changes in delta-files.txt. Skipping deploy.'; exit 0 }; Get-Content 'delta-files.txt' | Where-Object { $_ -and ($_ -notmatch '__tests__') } | ForEach-Object { if (Test-Path $_) { Write-Host \"Deploying $_\"; sf project deploy start --source-dir \"$_\" --target-org %SF_TARGET_ORG%; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } } }"
+                '''
+            }
+        }
     }
 
     post {
-       
-    always {
-        bat 'if exist "auth_url.txt" del /f /q "auth_url.txt"'
-        bat 'if exist "delta-files.txt" del /f /q "delta-files.txt"'
-        bat 'sf org logout --target-org sf-target-org --no-prompt 1>nul 2>&1 || exit /b 0'
+        always {
+            bat '''
+                if exist "auth_url.txt" del /f /q "auth_url.txt"
+                if exist "delta-files.txt" del /f /q "delta-files.txt"
+                sf org logout --target-org %SF_TARGET_ORG% --no-prompt >nul 2>&1 || exit /b 0
+            '''
+        }
     }
-
-    }
-}}
+}
