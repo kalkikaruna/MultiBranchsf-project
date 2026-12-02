@@ -9,11 +9,12 @@ pipeline {
 
     stages {
         stage('Lint and Unit Tests') {
-            steps {
-                bat 'npm run lint'
-                bat 'npm run test:unit'
-            }
-        }
+    steps {
+        bat 'npm ci'
+        bat 'npm run lint'
+        bat 'npm run test:unit'
+    }
+}
 
         stage('Calculate Delta Changes') {
             steps {
@@ -73,12 +74,12 @@ pipeline {
     }
 
     post {
-        always {
-            bat '''
-                if exist "%AUTH_URL_FILE%" del /f /q "%AUTH_URL_FILE%"
-                if exist "%DELTA_FILE%" del /f /q "%DELTA_FILE%"
-                sf org logout --target-org %TARGET_ORG_ALIAS% --no-prompt >nul 2>&1
-            '''
-        }
+       
+    always {
+        bat 'if exist "auth_url.txt" del /f /q "auth_url.txt"'
+        bat 'if exist "delta-files.txt" del /f /q "delta-files.txt"'
+        bat 'sf org logout --target-org sf-target-org --no-prompt 1>nul 2>&1 || exit /b 0'
+    }
+
     }
 }
