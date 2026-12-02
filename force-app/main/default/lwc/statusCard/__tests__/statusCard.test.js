@@ -18,7 +18,7 @@ describe('c-status-card', () => {
         const statusEl = element.shadowRoot.querySelector('.status');
 
         expect(headingEl.textContent).toBe('Pipeline Status');
-        expect(statusEl.textContent).toBe('Readi');
+        expect(statusEl.textContent).toBe('Ready');
     });
 
     it('updates status text when @api property changes', () => {
