@@ -57,20 +57,24 @@ pipeline {
             }
         }
 
-        stage('Deploy Delta to Main') {
-            when {
-                branch 'main'
-            }
-            steps {
-                bat '''
-                    for /f "usebackq delims=" %%f in ("%DELTA_FILE%") do (
-                        if exist "%%f" (
-                            sf project deploy start --source-dir "%%f" --target-org %TARGET_ORG_ALIAS%
-                        )
-                    )
-                '''
-            }
-        }
+       stage('Deploy Delta to Main') {
+    when {
+        branch 'main'
+    }
+    steps {
+        bat '''
+            for %%A in ("delta-files.txt") do if %%~zA EQU 0 (
+                echo No force-app changes in delta-files.txt. Skipping deploy.
+                exit /b 0
+            )
+            for /F "usebackq delims=" %f in ("delta-files.txt") do (
+                if exist "%f" (
+                    sf project deploy start --source-dir "%f" --target-org sf-target-org
+                )
+            )
+        '''
+    }
+}
     }
 
     post {
