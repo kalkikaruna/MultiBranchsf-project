@@ -65,13 +65,11 @@ pipeline {
 
     post {
         always {
-            node {
-                bat '''
-                    if exist "auth_url.txt" del /f /q "auth_url.txt"
-                    if exist "delta-files.txt" del /f /q "delta-files.txt"
-                    sf org logout --target-org %SF_TARGET_ORG% --no-prompt >nul 2>&1 || exit /b 0
-                '''
-            }
+            bat '''
+                if exist "auth_url.txt" del /f /q "auth_url.txt"
+                if exist "delta-files.txt" del /f /q "delta-files.txt"
+                sf org logout --target-org %SF_TARGET_ORG% --no-prompt >nul 2>&1 || exit /b 0
+            '''
         }
     }
 }
