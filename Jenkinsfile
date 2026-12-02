@@ -3,7 +3,6 @@ pipeline {
 
     environment {
         SF_TARGET_ORG = 'sf-target-org'
-        SF_AUTH_URL   = credentials('SF_AUTH_URL')
     }
 
     stages {
@@ -32,10 +31,12 @@ pipeline {
 
         stage('Authenticate Org') {
             steps {
-                bat '''
-                    echo %SF_AUTH_URL% > "auth_url.txt"
-                    sf org login sfdx-url --sfdx-url-file "auth_url.txt" --alias %SF_TARGET_ORG% --set-default
-                '''
+                withCredentials([string(credentialsId: 'sf-auth-url', variable: 'SF_AUTH_URL')]) {
+                    bat '''
+                        echo %SF_AUTH_URL% > "auth_url.txt"
+                        sf org login sfdx-url --sfdx-url-file "auth_url.txt" --alias %SF_TARGET_ORG% --set-default
+                    '''
+                }
             }
         }
 
