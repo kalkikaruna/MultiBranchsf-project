@@ -25,7 +25,7 @@ describe('c-status-card', () => {
         const element = createElement('c-status-card', {
             is: StatusCard
         });
-        element.statusTextVariable1 = 'Checks Passed';
+        element.status = 'Checks Passed';
         document.body.appendChild(element);
 
         const statusEl = element.shadowRoot.querySelector('.status');
